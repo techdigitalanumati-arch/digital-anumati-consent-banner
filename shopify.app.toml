@@ -46,3 +46,20 @@ redirect_urls = [
 [build]
 automatically_update_urls_on_dev = true
 
+[network_access]
+allowed_sources = [
+  "https://consent.digitalanumati.com",
+  "https://cdn.digitalanumati.com",
+  "https://consent-api.digitalanumati.com",
+  "https://apis.digitalanumati.com",
+  "https://digitalanumati.com",
+  "https://www.digitalanumati.com",
+  "https://cdn.jsdelivr.net",
+  "https://fonts.googleapis.com",
+  "https://fonts.gstatic.com"
+]
+allowed_navigation_hosts = [
+  "digitalanumati.com",
+  "www.digitalanumati.com"
+]
+
