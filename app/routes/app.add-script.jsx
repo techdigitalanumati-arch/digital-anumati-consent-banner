@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
-import { AddScriptView } from "../components/DigitalAnumatiUI";
+import { DigitalAnumatiDashboard } from "../components/DigitalAnumatiUI";
 import {
   loadAppDashboardData,
   saveHeadScriptAction,
@@ -15,15 +16,25 @@ export const loader = async ({ request }) => {
 export const action = async ({ request }) => {
   const { admin } = await authenticate.admin(request);
   const formData = await request.formData();
-  return saveHeadScriptAction(admin, formData);
+  const result = await saveHeadScriptAction(admin, formData);
+
+  const accept = request.headers.get("Accept") || "";
+  if (accept.includes("application/json")) {
+    return Response.json(result);
+  }
+  return result;
 };
 
 export default function AppAddScriptPage() {
-  const { headScript, themeEditorUrl, liveStoreUrl } = useLoaderData();
+  const { headScript, shop, themeEditorUrl, liveStoreUrl } = useLoaderData();
+  const [activeTab, setActiveTab] = useState("add-script");
 
   return (
-    <AddScriptView
-      headScript={headScript}
+    <DigitalAnumatiDashboard
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      initialHeadScript={headScript}
+      shop={shop}
       themeEditorUrl={themeEditorUrl}
       liveStoreUrl={liveStoreUrl}
     />

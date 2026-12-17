@@ -1,7 +1,5 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState } from "react";
-import { Form, Link, useActionData, useNavigation } from "react-router";
-import { useAppBridge } from "@shopify/app-bridge-react";
 import styles from "./digitalAnumati.module.css";
 
 const DEMO_URL = "https://digitalanumati.com/book-a-demo";
@@ -88,7 +86,7 @@ function Icon({ name }) {
   }
 }
 
-export function Topbar({ activeTab, hasScript }) {
+export function Topbar({ activeTab, hasScript, onTabChange }) {
   return (
     <header className={styles.topbar}>
       <div className={styles.brand}>
@@ -103,18 +101,20 @@ export function Topbar({ activeTab, hasScript }) {
 
       <div className={styles.topbarRight}>
         <nav className={styles.navTabs} aria-label="Digital Anumati navigation">
-          <Link
-            to="/app"
+          <button
+            type="button"
+            onClick={() => onTabChange("overview")}
             className={`${styles.navTab} ${activeTab === "overview" ? styles.navTabActive : ""}`}
           >
             Overview
-          </Link>
-          <Link
-            to="/app/add-script"
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange("add-script")}
             className={`${styles.navTab} ${activeTab === "add-script" ? styles.navTabActive : ""}`}
           >
             Add Script
-          </Link>
+          </button>
         </nav>
 
         {hasScript ? (
@@ -207,7 +207,7 @@ const FAQS = [
   },
 ];
 
-export function OverviewView({ headScript, shop, themeEditorUrl }) {
+export function OverviewView({ headScript, shop, themeEditorUrl, onTabChange }) {
   const hasScript = Boolean(headScript && headScript.trim());
 
   return (
@@ -216,13 +216,20 @@ export function OverviewView({ headScript, shop, themeEditorUrl }) {
         <div className={`${styles.notice} ${styles.noticeWarning}`}>
           <span>
             Digital Anumati is almost ready. Go to{" "}
-            <Link to="/app/add-script">Add Script</Link> and paste your header
-            script, then enable the App Embed in your Theme Customizer.
+            <button
+              type="button"
+              onClick={() => onTabChange("add-script")}
+              className={styles.inlineLinkBtn}
+            >
+              Add Script
+            </button>{" "}
+            and paste your header script, then enable the App Embed in your Theme
+            Customizer.
           </span>
         </div>
       )}
 
-      <Topbar activeTab="overview" hasScript={hasScript} />
+      <Topbar activeTab="overview" hasScript={hasScript} onTabChange={onTabChange} />
 
       <section className={styles.hero}>
         <div>
@@ -338,9 +345,13 @@ export function OverviewView({ headScript, shop, themeEditorUrl }) {
               </ul>
             </div>
             <div className={styles.choiceFooter}>
-              <Link to="/app/add-script" className={`${styles.btn} ${styles.btnPrimary}`}>
+              <button
+                type="button"
+                onClick={() => onTabChange("add-script")}
+                className={`${styles.btn} ${styles.btnPrimary}`}
+              >
                 {hasScript ? "Open Add Script Page →" : "Go to Add Script Page →"}
-              </Link>
+              </button>
               <a
                 href={themeEditorUrl}
                 target="_blank"
@@ -443,9 +454,13 @@ export function OverviewView({ headScript, shop, themeEditorUrl }) {
           </div>
         </div>
         <div className={styles.trustActions}>
-          <Link to="/app/add-script" className={`${styles.btn} ${styles.btnWhite}`}>
+          <button
+            type="button"
+            onClick={() => onTabChange("add-script")}
+            className={`${styles.btn} ${styles.btnWhite}`}
+          >
             Add Script
-          </Link>
+          </button>
           <a
             href={DEMO_URL}
             target="_blank"
@@ -526,53 +541,97 @@ export function OverviewView({ headScript, shop, themeEditorUrl }) {
   );
 }
 
-export function AddScriptView({ headScript, themeEditorUrl, liveStoreUrl }) {
-  const shopify = useAppBridge();
-  const actionData = useActionData();
-  const navigation = useNavigation();
-
+export function AddScriptView({
+  headScript,
+  themeEditorUrl,
+  liveStoreUrl,
+  onTabChange,
+  onSavedScript,
+}) {
   const [scriptValue, setScriptValue] = useState(headScript || "");
-  const isSubmitting = navigation.state === "submitting";
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState(null);
 
   useEffect(() => {
-    if (actionData?.headScript !== undefined) {
-      setScriptValue(actionData.headScript);
-    }
-  }, [actionData]);
+    setScriptValue(headScript || "");
+  }, [headScript]);
 
-  useEffect(() => {
-    if (actionData?.success) {
-      shopify.toast.show(
-        actionData.cleared
-          ? "Header script cleared."
-          : "Header script saved successfully!"
-      );
-    } else if (actionData?.error) {
-      shopify.toast.show(actionData.error, { isError: true });
-    }
-  }, [actionData, shopify]);
+  const hasSavedScript = Boolean(headScript && headScript.trim());
 
-  const hasScript = Boolean(scriptValue && scriptValue.trim());
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setStatusMessage(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("head_script", scriptValue);
+
+      let token = "";
+      if (typeof window !== "undefined" && window.shopify?.idToken) {
+        token = await window.shopify.idToken();
+      }
+
+      const targetUrl =
+        typeof window !== "undefined"
+          ? `${window.location.pathname}${window.location.search}`
+          : "/app";
+
+      const response = await window.fetch(targetUrl, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        const nextValue = result.headScript ?? "";
+        setScriptValue(nextValue);
+        onSavedScript(nextValue);
+        const msg = result.cleared
+          ? "Header script removed."
+          : "Settings saved. Make sure the Digital Anumati Consent App Embed is toggled ON in your Theme Customizer.";
+        setStatusMessage({ type: "success", text: msg });
+        window.shopify?.toast?.show(
+          result.cleared ? "Header script cleared." : "Header script saved successfully!"
+        );
+      } else {
+        const errMsg = result.error || "Failed to save script";
+        setStatusMessage({ type: "error", text: errMsg });
+        window.shopify?.toast?.show(errMsg, { isError: true });
+      }
+    } catch (error) {
+      const errMsg = error?.message || "Failed to save script";
+      setStatusMessage({ type: "error", text: errMsg });
+      window.shopify?.toast?.show(errMsg, { isError: true });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div className={styles.wrap}>
-      {actionData?.success && (
+      {statusMessage?.type === "success" && (
         <div className={`${styles.notice} ${styles.noticeSuccess}`}>
-          <span>
-            {actionData.cleared
-              ? "Header script removed."
-              : "Settings saved. Make sure the Digital Anumati Consent App Embed is toggled ON in your Theme Customizer."}
-          </span>
+          <span>{statusMessage.text}</span>
         </div>
       )}
 
-      {actionData?.error && (
+      {statusMessage?.type === "error" && (
         <div className={`${styles.notice} ${styles.noticeError}`}>
-          <span>{actionData.error}</span>
+          <span>{statusMessage.text}</span>
         </div>
       )}
 
-      <Topbar activeTab="add-script" hasScript={hasScript} />
+      <Topbar
+        activeTab="add-script"
+        hasScript={hasSavedScript}
+        onTabChange={onTabChange}
+      />
 
       <div className={styles.addScriptGrid}>
         <div className={styles.scriptCard}>
@@ -584,12 +643,16 @@ export function AddScriptView({ headScript, themeEditorUrl, liveStoreUrl }) {
                 Key below to activate the DPDP consent banner on your storefront.
               </p>
             </div>
-            <Link to="/app" className={`${styles.btn} ${styles.btnSecondary}`}>
+            <button
+              type="button"
+              onClick={() => onTabChange("overview")}
+              className={`${styles.btn} ${styles.btnSecondary}`}
+            >
               ← Back to Overview
-            </Link>
+            </button>
           </div>
 
-          <Form method="post">
+          <form method="post" onSubmit={handleSubmit}>
             <label htmlFor="abymdac_head_script" className={styles.fieldLabel}>
               Header Script
             </label>
@@ -629,7 +692,7 @@ export function AddScriptView({ headScript, themeEditorUrl, liveStoreUrl }) {
                 Enable App Embed in Theme ↗
               </a>
 
-              {hasScript && (
+              {hasSavedScript && (
                 <a
                   href={liveStoreUrl}
                   target="_blank"
@@ -640,7 +703,7 @@ export function AddScriptView({ headScript, themeEditorUrl, liveStoreUrl }) {
                 </a>
               )}
             </div>
-          </Form>
+          </form>
         </div>
 
         <aside className={styles.sidebarStack}>
@@ -678,5 +741,41 @@ export function AddScriptView({ headScript, themeEditorUrl, liveStoreUrl }) {
         </aside>
       </div>
     </div>
+  );
+}
+
+export function DigitalAnumatiDashboard({
+  activeTab,
+  onTabChange,
+  initialHeadScript,
+  shop,
+  themeEditorUrl,
+  liveStoreUrl,
+}) {
+  const [savedHeadScript, setSavedHeadScript] = useState(initialHeadScript || "");
+
+  useEffect(() => {
+    setSavedHeadScript(initialHeadScript || "");
+  }, [initialHeadScript]);
+
+  if (activeTab === "add-script") {
+    return (
+      <AddScriptView
+        headScript={savedHeadScript}
+        themeEditorUrl={themeEditorUrl}
+        liveStoreUrl={liveStoreUrl}
+        onTabChange={onTabChange}
+        onSavedScript={setSavedHeadScript}
+      />
+    );
+  }
+
+  return (
+    <OverviewView
+      headScript={savedHeadScript}
+      shop={shop}
+      themeEditorUrl={themeEditorUrl}
+      onTabChange={onTabChange}
+    />
   );
 }

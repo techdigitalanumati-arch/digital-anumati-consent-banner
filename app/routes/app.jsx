@@ -17,7 +17,7 @@ export default function App() {
     <AppProvider embedded apiKey={apiKey}>
       <s-app-nav>
         <s-link href="/app">Overview</s-link>
-        <s-link href="/app/add-script">Add Script</s-link>
+        <s-link href="/app?tab=add-script">Add Script</s-link>
       </s-app-nav>
       <Outlet />
     </AppProvider>
