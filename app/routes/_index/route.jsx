@@ -18,9 +18,10 @@ export default function App() {
   return (
     <div className={styles.index}>
       <div className={styles.content}>
-        <h1 className={styles.heading}>A short heading about [your app]</h1>
+        <h1 className={styles.heading}>Digital Anumati Consent Banner</h1>
         <p className={styles.text}>
-          A tagline about [your app] that describes your value proposition.
+          Enable India DPDP Act 2023 &amp; DPDP Rules 2025 compliant cookie and
+          tracking consent on your Shopify storefront in minutes.
         </p>
         {showForm && (
           <Form className={styles.form} method="post" action="/auth/login">
@@ -36,16 +37,17 @@ export default function App() {
         )}
         <ul className={styles.list}>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>DPDP Act &amp; Rules Compliant</strong>. Display clear,
+            granular consent notices tailored for India&apos;s Digital Personal
+            Data Protection requirements.
           </li>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Pre-Consent Script Blocking</strong>. Automatically blocks
+            third-party tracking scripts until visitors grant explicit consent.
           </li>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Theme App Embed</strong>. Installs cleanly in your Online
+            Store 2.0 theme without modifying theme code.
           </li>
         </ul>
       </div>

@@ -8,39 +8,62 @@
   {% assign configured_script = app.metafields.abymdac.head_script.value %}
 {% endif %}
 
-{% if configured_script != blank %}
+{% assign script_trimmed = configured_script | strip %}
+{% assign extracted_id = '' %}
+
+{% if script_trimmed != blank %}
+  {% if script_trimmed contains 'data-application-id=' %}
+    {% assign after_attr = script_trimmed | split: 'data-application-id=' | last | strip %}
+    {% assign first_char = after_attr | slice: 0, 1 %}
+    {% if first_char == '"' %}
+      {% assign extracted_id = after_attr | slice: 1, 500 | split: '"' | first | strip %}
+    {% elsif first_char == "'" %}
+      {% assign extracted_id = after_attr | slice: 1, 500 | split: "'" | first | strip %}
+    {% else %}
+      {% assign extracted_id = after_attr | split: ' ' | first | split: '>' | first | strip %}
+    {% endif %}
+  {% elsif script_trimmed contains 'data-site-key=' %}
+    {% assign after_attr = script_trimmed | split: 'data-site-key=' | last | strip %}
+    {% assign first_char = after_attr | slice: 0, 1 %}
+    {% if first_char == '"' %}
+      {% assign extracted_id = after_attr | slice: 1, 500 | split: '"' | first | strip %}
+    {% elsif first_char == "'" %}
+      {% assign extracted_id = after_attr | slice: 1, 500 | split: "'" | first | strip %}
+    {% else %}
+      {% assign extracted_id = after_attr | split: ' ' | first | split: '>' | first | strip %}
+    {% endif %}
+  {% elsif script_trimmed contains '<' or script_trimmed contains 'http://' or script_trimmed contains 'https://' %}
+    {% assign extracted_id = '' %}
+  {% else %}
+    {% assign extracted_id = script_trimmed %}
+  {% endif %}
+{% endif %}
+
+{% if extracted_id != blank %}
   <style id="abymdac-host-fix">
     #consent-widget-host,
     #consent-widget-host:empty {
       display: block !important;
     }
   </style>
-  {% assign script_trimmed = configured_script | strip %}
-  {% if script_trimmed contains '<script' %}
-    {{ script_trimmed }}
-  {% elsif script_trimmed contains 'http://' or script_trimmed contains 'https://' %}
-    <script async src="{{ script_trimmed | escape }}"></script>
-  {% else %}
-    <!-- If user pastes Site Key/Application ID directly into Header Script -->
-    <script
-      id="abymdac-blocker"
-      src="https://consent.digitalanumati.com/anumati-blocker.js"
-      data-application-id="{{ script_trimmed | escape }}"
-      data-site-key="{{ script_trimmed | escape }}"
-      async>
-    </script>
-    <script
-      id="abymdac-consent"
-      src="https://cdn.digitalanumati.com/widget/v1/anumati-dpdp-consent-v1.js"
-      data-application-id="{{ script_trimmed | escape }}"
-      data-site-key="{{ script_trimmed | escape }}"
-      async>
-    </script>
-  {% endif %}
+  <script
+    id="abymdac-blocker"
+    src="https://consent.digitalanumati.com/anumati-blocker.js"
+    data-application-id="{{ extracted_id | escape }}"
+    data-site-key="{{ extracted_id | escape }}"
+    async>
+  </script>
+  <script
+    id="abymdac-consent"
+    src="https://cdn.digitalanumati.com/widget/v1/anumati-dpdp-consent-v1.js"
+    data-application-id="{{ extracted_id | escape }}"
+    data-site-key="{{ extracted_id | escape }}"
+    async>
+  </script>
 {% else %}
   {% if request.design_mode %}
     <div style="position: fixed; bottom: 0; left: 0; width: 100%; background: #ffeb3b; color: #000; padding: 15px; text-align: center; z-index: 2147483647; font-family: sans-serif; box-shadow: 0 -2px 10px rgba(0,0,0,0.1);">
-      <strong>Digital Anumati Consent:</strong> ⚠️ Digital Anumati is almost ready. Please paste your header script in the app dashboard or App Embed settings to activate the consent banner.
+      <strong>Digital Anumati Consent:</strong> ⚠️ Digital Anumati is almost ready. Please paste your Digital Anumati header script or Site Key in the app dashboard or App Embed settings to activate the consent banner.
     </div>
   {% endif %}
 {% endif %}

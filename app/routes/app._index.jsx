@@ -37,10 +37,78 @@ export const loader = async ({ request }) => {
   };
 };
 
+const ALLOWED_SCRIPT_HOSTS = new Set([
+  "consent.digitalanumati.com",
+  "cdn.digitalanumati.com",
+  "digitalanumati.com",
+  "www.digitalanumati.com",
+]);
+
+function validateDigitalAnumatiInput(rawInput) {
+  const trimmed = rawInput.trim();
+  if (!trimmed) {
+    return { valid: true, value: "" };
+  }
+
+  // Plain Site Key / Application ID (e.g. APP_khanna-hospital_1783346400770)
+  if (!trimmed.includes("<") && !trimmed.includes(">") && !/^https?:\/\//i.test(trimmed)) {
+    if (!/^[A-Za-z0-9._-]{3,128}$/.test(trimmed)) {
+      return {
+        valid: false,
+        error: "Invalid Site Key / Application ID format.",
+      };
+    }
+    return { valid: true, value: trimmed };
+  }
+
+  // Must be Digital Anumati <script> tag(s) with allowed hosts and an application-id / site-key
+  const srcMatches = [...trimmed.matchAll(/\bsrc\s*=\s*["']([^"']+)["']/gi)];
+  if (!srcMatches.length) {
+    return {
+      valid: false,
+      error: "Please paste a valid Digital Anumati <script> tag or Site Key.",
+    };
+  }
+
+  for (const match of srcMatches) {
+    try {
+      const parsed = new URL(match[1]);
+      if (parsed.protocol !== "https:" || !ALLOWED_SCRIPT_HOSTS.has(parsed.hostname)) {
+        return {
+          valid: false,
+          error: "Only official Digital Anumati script URLs (digitalanumati.com) are allowed.",
+        };
+      }
+    } catch {
+      return {
+        valid: false,
+        error: "Invalid script URL in Digital Anumati <script> tag.",
+      };
+    }
+  }
+
+  const keyMatch =
+    trimmed.match(/data-application-id\s*=\s*["']([^"']+)["']/i) ||
+    trimmed.match(/data-site-key\s*=\s*["']([^"']+)["']/i);
+  if (!keyMatch || !/^[A-Za-z0-9._-]{3,128}$/.test(keyMatch[1].trim())) {
+    return {
+      valid: false,
+      error: "Digital Anumati script must include a valid data-application-id or data-site-key.",
+    };
+  }
+
+  return { valid: true, value: trimmed };
+}
+
 export const action = async ({ request }) => {
   const { admin } = await authenticate.admin(request);
   const formData = await request.formData();
   const headScript = (formData.get("head_script") || "").toString();
+
+  const validation = validateDigitalAnumatiInput(headScript);
+  if (!validation.valid) {
+    return { success: false, error: validation.error, headScript };
+  }
 
   try {
     const appInstallRes = await admin.graphql(
@@ -63,7 +131,7 @@ export const action = async ({ request }) => {
       return { success: false, error: "Unable to find app installation ID", headScript };
     }
 
-    if (headScript.trim()) {
+    if (validation.value) {
       const setRes = await admin.graphql(
         `#graphql
         mutation SetHeadScript($metafields: [MetafieldsSetInput!]!) {
@@ -86,7 +154,7 @@ export const action = async ({ request }) => {
                 namespace: "abymdac",
                 key: "head_script",
                 type: "multi_line_text_field",
-                value: headScript.trim(),
+                value: validation.value,
               },
             ],
           },
@@ -230,7 +298,7 @@ export default function Index() {
               }}
             >
               You can paste the complete <code>&lt;script ...&gt;&lt;/script&gt;</code> tag
-              or direct script URL provided by your Digital Anumati account.
+              or your Site Key / Application ID provided by your Digital Anumati account.
             </p>
             <p
               style={{
@@ -339,7 +407,7 @@ export default function Index() {
         </s-paragraph>
         <s-paragraph>
           <s-text>Header Script Support: </s-text>
-          <code>&lt;script&gt; tag &amp; URL</code>
+          <code>&lt;script&gt; tag &amp; Site Key</code>
         </s-paragraph>
       </s-section>
     </s-page>
