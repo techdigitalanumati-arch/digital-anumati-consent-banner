@@ -9,37 +9,71 @@
 {% endif %}
 
 {% assign script_trimmed = configured_script | strip %}
-{% assign extracted_id = '' %}
+{% assign extracted_site_key = '' %}
+{% assign extracted_app_id = '' %}
 
 {% if script_trimmed != blank %}
+  {% if script_trimmed contains 'data-site-key=' %}
+    {% assign after_sk = script_trimmed | split: 'data-site-key=' | last | strip %}
+    {% assign sk_quote = after_sk | slice: 0, 1 %}
+    {% if sk_quote == '"' %}
+      {% assign extracted_site_key = after_sk | slice: 1, 500 | split: '"' | first | strip %}
+    {% elsif sk_quote == "'" %}
+      {% assign extracted_site_key = after_sk | slice: 1, 500 | split: "'" | first | strip %}
+    {% else %}
+      {% assign extracted_site_key = after_sk | split: ' ' | first | split: '>' | first | strip %}
+    {% endif %}
+  {% elsif script_trimmed contains 'siteKey=' %}
+    {% assign extracted_site_key = script_trimmed | split: 'siteKey=' | last | split: '&' | first | split: '"' | first | split: "'" | first | strip %}
+  {% elsif script_trimmed contains 'site_key=' %}
+    {% assign extracted_site_key = script_trimmed | split: 'site_key=' | last | split: '&' | first | split: '"' | first | split: "'" | first | strip %}
+  {% endif %}
+
   {% if script_trimmed contains 'data-application-id=' %}
-    {% assign after_attr = script_trimmed | split: 'data-application-id=' | last | strip %}
-    {% assign first_char = after_attr | slice: 0, 1 %}
-    {% if first_char == '"' %}
-      {% assign extracted_id = after_attr | slice: 1, 500 | split: '"' | first | strip %}
-    {% elsif first_char == "'" %}
-      {% assign extracted_id = after_attr | slice: 1, 500 | split: "'" | first | strip %}
+    {% assign after_app = script_trimmed | split: 'data-application-id=' | last | strip %}
+    {% assign app_quote = after_app | slice: 0, 1 %}
+    {% if app_quote == '"' %}
+      {% assign extracted_app_id = after_app | slice: 1, 500 | split: '"' | first | strip %}
+    {% elsif app_quote == "'" %}
+      {% assign extracted_app_id = after_app | slice: 1, 500 | split: "'" | first | strip %}
     {% else %}
-      {% assign extracted_id = after_attr | split: ' ' | first | split: '>' | first | strip %}
+      {% assign extracted_app_id = after_app | split: ' ' | first | split: '>' | first | strip %}
     {% endif %}
-  {% elsif script_trimmed contains 'data-site-key=' %}
-    {% assign after_attr = script_trimmed | split: 'data-site-key=' | last | strip %}
-    {% assign first_char = after_attr | slice: 0, 1 %}
-    {% if first_char == '"' %}
-      {% assign extracted_id = after_attr | slice: 1, 500 | split: '"' | first | strip %}
-    {% elsif first_char == "'" %}
-      {% assign extracted_id = after_attr | slice: 1, 500 | split: "'" | first | strip %}
-    {% else %}
-      {% assign extracted_id = after_attr | split: ' ' | first | split: '>' | first | strip %}
-    {% endif %}
-  {% elsif script_trimmed contains '<' or script_trimmed contains 'http://' or script_trimmed contains 'https://' %}
-    {% assign extracted_id = '' %}
   {% else %}
-    {% assign extracted_id = script_trimmed %}
+    {% assign without_data_app = script_trimmed | remove: 'data-application-id=' %}
+    {% if without_data_app contains 'application-id=' %}
+      {% assign after_app = without_data_app | split: 'application-id=' | last | strip %}
+      {% assign app_quote = after_app | slice: 0, 1 %}
+      {% if app_quote == '"' %}
+        {% assign extracted_app_id = after_app | slice: 1, 500 | split: '"' | first | strip %}
+      {% elsif app_quote == "'" %}
+        {% assign extracted_app_id = after_app | slice: 1, 500 | split: "'" | first | strip %}
+      {% else %}
+        {% assign extracted_app_id = after_app | split: ' ' | first | split: '>' | first | strip %}
+      {% endif %}
+    {% elsif script_trimmed contains 'applicationId=' %}
+      {% assign extracted_app_id = script_trimmed | split: 'applicationId=' | last | split: '&' | first | split: '"' | first | split: "'" | first | strip %}
+    {% elsif script_trimmed contains 'application_id=' %}
+      {% assign extracted_app_id = script_trimmed | split: 'application_id=' | last | split: '&' | first | split: '"' | first | split: "'" | first | strip %}
+    {% endif %}
+  {% endif %}
+
+  {% unless script_trimmed contains '<' or script_trimmed contains 'http://' or script_trimmed contains 'https://' %}
+    {% if extracted_site_key == blank and extracted_app_id == blank %}
+      {% assign extracted_site_key = script_trimmed %}
+      {% assign extracted_app_id = script_trimmed %}
+    {% endif %}
+  {% endunless %}
+
+  {% if extracted_site_key == blank and extracted_app_id != blank %}
+    {% assign extracted_site_key = extracted_app_id %}
+  {% endif %}
+  {% if extracted_app_id == blank and extracted_site_key != blank %}
+    {% assign extracted_app_id = extracted_site_key %}
   {% endif %}
 {% endif %}
 
-{% if extracted_id != blank %}
+{% if extracted_site_key != blank or extracted_app_id != blank %}
   <style id="abymdac-host-fix">
     #consent-widget-host,
     #consent-widget-host:empty {
@@ -49,21 +83,21 @@
   <script
     id="abymdac-blocker"
     src="https://consent.digitalanumati.com/anumati-blocker.js"
-    data-application-id="{{ extracted_id | escape }}"
-    data-site-key="{{ extracted_id | escape }}"
+    {% if extracted_site_key != blank %}data-site-key="{{ extracted_site_key | escape }}"{% endif %}
+    {% if extracted_app_id != blank %}application-id="{{ extracted_app_id | escape }}" data-application-id="{{ extracted_app_id | escape }}"{% endif %}
     async>
   </script>
   <script
     id="abymdac-consent"
     src="https://cdn.digitalanumati.com/widget/v1/anumati-dpdp-consent-v1.js"
-    data-application-id="{{ extracted_id | escape }}"
-    data-site-key="{{ extracted_id | escape }}"
+    {% if extracted_site_key != blank %}data-site-key="{{ extracted_site_key | escape }}"{% endif %}
+    {% if extracted_app_id != blank %}application-id="{{ extracted_app_id | escape }}" data-application-id="{{ extracted_app_id | escape }}"{% endif %}
     async>
   </script>
 {% else %}
   {% if request.design_mode %}
     <div style="position: fixed; bottom: 0; left: 0; width: 100%; background: #ffeb3b; color: #000; padding: 15px; text-align: center; z-index: 2147483647; font-family: sans-serif; box-shadow: 0 -2px 10px rgba(0,0,0,0.1);">
-      <strong>Digital Anumati Consent:</strong> ⚠️ Digital Anumati is almost ready. Please paste your Digital Anumati header script or Site Key in the app dashboard or App Embed settings to activate the consent banner.
+      <strong>Digital Anumati Consent:</strong> ⚠️ Digital Anumati is almost ready. Please paste your Digital Anumati header script or Site Key in the app Add Script page or App Embed settings to activate the consent banner.
     </div>
   {% endif %}
 {% endif %}
@@ -77,15 +111,13 @@
       "type": "textarea",
       "id": "head_script",
       "label": "Header Script",
-      "info": "Paste your full Digital Anumati script tag here. It will be added directly into the <head> section of your website.",
-      "placeholder": "Paste script here"
+      "info": "Paste your full Digital Anumati <script>...</script> tag, HTTPS script URL, or Site Key. It will be added directly into the <head> section of your store.",
+      "placeholder": "<script async src=\"https://cdn.digitalanumati.com/...\" data-site-key=\"...\" application-id=\"...\"></script>"
     },
     {
       "type": "paragraph",
-      "content": "For more information and to get the Digital Anumati script, visit [Digital Anumati](https://www.digitalanumati.com/)."
+      "content": "Need a script? [Book a Demo](https://digitalanumati.com/book-a-demo) or visit [Digital Anumati](https://www.digitalanumati.com/)."
     }
   ]
 }
 {% endschema %}
-
-
